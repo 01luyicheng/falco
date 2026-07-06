@@ -151,6 +151,8 @@ func (v *FetchScopeVariables) Get(s context.Scope, name string) (value.Value, er
 		return &value.String{Value: v.ctx.Backend.Value.Name.Value}, nil
 	case BERESP_BACKEND_PORT:
 		return getBackendPort(v.ctx.Backend)
+	case BERESP_BACKEND_HOST:
+		return getBackendHost(v.ctx.Backend)
 	case BERESP_BACKEND_REQUESTS:
 		return &value.Integer{Value: 1}, nil
 

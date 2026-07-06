@@ -37,6 +37,27 @@ func getBackendPort(backend *value.Backend) (value.Value, error) {
 	return &value.Integer{Value: 0}, nil
 }
 
+// getBackendHost reads the "host" property from a backend declaration and
+// returns it as a STRING, matching Fastly's beresp.backend.host. The property
+// is parsed as an *ast.String literal (e.g. .host = "example.com";), so its
+// Value must be read directly; calling String() would re-serialize it to the
+// quoted VCL form. Returns an empty STRING when the backend or host property
+// is absent (e.g. no backend request was made).
+func getBackendHost(backend *value.Backend) (value.Value, error) {
+	if backend == nil {
+		return &value.String{Value: ""}, nil
+	}
+	for _, p := range backend.Value.Properties {
+		if p.Key.Value != HOST {
+			continue
+		}
+		if s, ok := p.Value.(*ast.String); ok {
+			return &value.String{Value: s.Value}, nil
+		}
+	}
+	return &value.String{Value: ""}, nil
+}
+
 func GetFastlyInfoVariable(ctx *context.Context, name string) (value.Value, error) {
 	switch name {
 	case FASTLY_INFO_H2_IS_PUSH:

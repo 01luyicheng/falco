@@ -7,6 +7,7 @@ import (
 // Frequent occurrences string constant
 const (
 	PORT                     = "port"
+	HOST                     = "host"
 	PURGE                    = "purge"
 	FALCO_VIRTUAL_SERVICE_ID = "falco-virtual-service-id"
 	FALCO_SERVER_HOSTNAME    = "cache-localsimulator"

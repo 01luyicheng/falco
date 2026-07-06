@@ -113,3 +113,108 @@ func TestBackendPortFallsBackToZero(t *testing.T) {
 		})
 	}
 }
+
+// backendWithHost builds a context whose current backend declares the given
+// host property, e.g. ".host = "example.com";".
+func backendWithHost(host string) *context.Context {
+	return &context.Context{
+		Backend: &value.Backend{
+			Value: &ast.BackendDeclaration{
+				Name: &ast.Ident{Value: "example"},
+				Properties: []*ast.BackendProperty{
+					{
+						Key:   &ast.Ident{Value: "host"},
+						Value: &ast.String{Value: host},
+					},
+				},
+			},
+		},
+	}
+}
+
+// beresp.backend.host is a read-only STRING per Fastly:
+// https://developer.fastly.com/documentation/reference/vcl/variables/backend-response/beresp-backend-host/
+//
+// It is available in the fetch, deliver, error, and log scopes and returns the
+// .host field of the backend declaration verbatim. The property is stored as
+// an *ast.String; reading it via p.Value.String() would yield the quoted form
+// (`"example.com"`), so the value must be read from the *ast.String's Value
+// field. Each scope must return the result as a *value.String.
+func TestBackendHostReturnsString(t *testing.T) {
+	tests := []struct {
+		name string
+		get  func(*context.Context) (value.Value, error)
+	}{
+		{
+			name: "beresp.backend.host in fetch scope",
+			get: func(c *context.Context) (value.Value, error) {
+				return NewFetchScopeVariables(c).Get(context.FetchScope, BERESP_BACKEND_HOST)
+			},
+		},
+		{
+			name: "beresp.backend.host in deliver scope",
+			get: func(c *context.Context) (value.Value, error) {
+				return NewDeliverScopeVariables(c).Get(context.DeliverScope, BERESP_BACKEND_HOST)
+			},
+		},
+		{
+			name: "beresp.backend.host in error scope",
+			get: func(c *context.Context) (value.Value, error) {
+				return NewErrorScopeVariables(c).Get(context.ErrorScope, BERESP_BACKEND_HOST)
+			},
+		},
+		{
+			name: "beresp.backend.host in log scope",
+			get: func(c *context.Context) (value.Value, error) {
+				return NewLogScopeVariables(c).Get(context.LogScope, BERESP_BACKEND_HOST)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.get(backendWithHost("example.com"))
+			if err != nil {
+				t.Fatalf("Unexpected error: %s", err)
+			}
+			if diff := cmp.Diff(value.Value(&value.String{Value: "example.com"}), got); diff != "" {
+				t.Errorf("host value mismatch, diff: %s", diff)
+			}
+		})
+	}
+}
+
+// When the backend is nil or declares no host property, getBackendHost falls
+// back to an empty STRING rather than erroring.
+func TestBackendHostFallsBackToEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		backend *value.Backend
+	}{
+		{
+			name:    "nil backend",
+			backend: nil,
+		},
+		{
+			name: "backend without host property",
+			backend: &value.Backend{
+				Value: &ast.BackendDeclaration{
+					Name:       &ast.Ident{Value: "example"},
+					Properties: []*ast.BackendProperty{},
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := getBackendHost(tt.backend)
+			if err != nil {
+				t.Fatalf("Unexpected error: %s", err)
+			}
+			if diff := cmp.Diff(value.Value(&value.String{Value: ""}), got); diff != "" {
+				t.Errorf("host value mismatch, diff: %s", diff)
+			}
+		})
+	}
+}

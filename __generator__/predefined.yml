@@ -237,6 +237,11 @@ beresp.backend.alternate_ips:
   on: [FETCH]
   get: STRING
 
+beresp.backend.host:
+  reference: "https://developer.fastly.com/documentation/reference/vcl/variables/backend-response/beresp-backend-host/"
+  on: [FETCH, DELIVER, ERROR, LOG]
+  get: STRING
+
 beresp.backend.ip:
   reference: "https://developer.fastly.com/reference/vcl/variables/backend-connection/beresp-backend-ip/"
   on: [FETCH]
